@@ -1,0 +1,8 @@
+{
+	entry = {
+		bundle = JiboDeskDancerPrefs;
+		cell = PSLinkCell;
+	};
+	title = "季伯桌面舞者";
+	icon = "DeskDancer.png";
+}
