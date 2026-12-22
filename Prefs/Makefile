@@ -10,7 +10,9 @@ BUNDLE_NAME := JiboDeskDancerPrefs
 JiboDeskDancerPrefs_FILES := DDRootListController.m
 JiboDeskDancerPrefs_CFLAGS += -fobjc-arc
 JiboDeskDancerPrefs_FRAMEWORKS += UIKit
-JiboDeskDancerPrefs_PRIVATE_FRAMEWORKS += Preferences
+# 不直接链 Preferences.framework（部分 SDK 里没有私有框架桩），
+# PSListController 等符号交给 Preferences 进程运行时解析
+JiboDeskDancerPrefs_LDFLAGS += -Wl,-undefined,dynamic_lookup
 JiboDeskDancerPrefs_INSTALL_PATH += /Library/PreferenceBundles
 
 include $(THEOS_MAKE_PATH)/bundle.mk
