@@ -1,4 +1,4 @@
-export PACKAGE_VERSION := 1.0.1
+export PACKAGE_VERSION := 1.0.2
 
 TARGET := iphone:clang:latest:15.0
 # SpringBoard 侧只编 arm64：Linux clang 出的 arm64e 旧 ABI 切片会在加载期 readClass 崩

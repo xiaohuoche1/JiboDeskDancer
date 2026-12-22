@@ -462,7 +462,9 @@ typedef struct {
 #pragma mark - 挂载
 
 static JBDancerView *gDancer = nil;
-static NSTimer *gPollTimer = nil;
+static UIWindow *gHomeWindow = nil;      // 不持有，交给系统
+static NSTimer *gWatchTimer = nil;
+static CFTimeInterval gLastScanWarn = 0;
 
 static void JBApplyPreferences(JBDancerView *view) {
     if (!view) return;
@@ -502,49 +504,135 @@ static BOOL JBLockScreenIsVisible(void) {
     return ((BOOL (*)(id, SEL))objc_msgSend)(manager, visibleSel);
 }
 
-static void JBEnsurePollTimer(JBDancerView *view) {
-    if (gPollTimer || !view) return;
-    gPollTimer = [NSTimer timerWithTimeInterval:1.0 target:view selector:@selector(jbPoll:) userInfo:nil repeats:YES];
-    [[NSRunLoop mainRunLoop] addTimer:gPollTimer forMode:NSRunLoopCommonModes];
+static BOOL JBViewTreeHasIcons(UIView *view, int depth) {
+    if (!view || depth > 8) return NO;
+    const char *name = object_getClassName(view);
+    if (name && (strstr(name, "IconView") || strstr(name, "IconScrollView") || strstr(name, "IconListView") ||
+                 strstr(name, "FolderView"))) {
+        return YES;
+    }
+    for (UIView *sub in view.subviews) {
+        if (JBViewTreeHasIcons(sub, depth + 1)) return YES;
+    }
+    return NO;
 }
 
-static void JBInstallDancer(UIViewController *controller) {
-    static BOOL installing = NO;
-    if (!controller || installing) return;
-    UIView *host = controller.view.window ?: controller.view;
-    if (!host) return;
-    installing = YES;
+static NSArray *JBAllWindows(void) {
+    UIApplication *app = [UIApplication sharedApplication];
+    NSMutableArray *result = [NSMutableArray array];
+    if (!app) return result;
+    @try {
+        NSArray *list = [app windows];
+        if (list.count) [result addObjectsFromArray:list];
+    } @catch (NSException *e) {
+    }
+    @try {
+        for (UIScene *scene in [app connectedScenes]) {
+            if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+            for (UIWindow *w in [(UIWindowScene *)scene windows]) {
+                if (![result containsObject:w]) [result addObject:w];
+            }
+        }
+    } @catch (NSException *e) {
+    }
+    return result;
+}
 
+static UIWindow *JBFindHomeWindow(void) {
+    NSArray *windows = JBAllWindows();
+    if (windows.count == 0) return nil;
+    if (gHomeWindow && [windows containsObject:gHomeWindow]) return gHomeWindow;
+    gHomeWindow = nil;
+
+    UIWindow *fallback = nil;
+    for (UIWindow *window in windows) {
+        const char *name = object_getClassName(window);
+        if (!name) continue;
+        if (strstr(name, "StatusBar") || strstr(name, "Keyboard") || strstr(name, "Alert") ||
+            strstr(name, "Wallpaper") || strstr(name, "LockScreen") || strstr(name, "Passcode") ||
+            strstr(name, "JBDancer")) {
+            continue;
+        }
+        if (strstr(name, "HomeScreen")) {
+            gHomeWindow = window;
+            return window;
+        }
+        if (!fallback && window.windowLevel <= UIWindowLevelNormal + 0.5 && JBViewTreeHasIcons(window, 0)) {
+            fallback = window;
+        }
+    }
+    gHomeWindow = fallback;
+    return fallback;
+}
+
+static void JBRefreshDancer(void) {
     if (!gDancer) {
         gDancer = [[JBDancerView alloc] initWithFrame:CGRectZero];
-        JBApplyPreferences(gDancer);
         JBLog("[deskdancer] dancer view created");
     }
 
     JBApplyPreferences(gDancer);
 
-    if (gDancer.superview != host) {
+    UIWindow *window = JBFindHomeWindow();
+    if (!window) {
+        CFTimeInterval now = CACurrentMediaTime();
+        if (now - gLastScanWarn > 10.0) {
+            gLastScanWarn = now;
+            NSArray *all = JBAllWindows();
+            JBLog("[deskdancer] no home window, app=%s windows=%lu",
+                  object_getClassName([UIApplication sharedApplication]), (unsigned long)all.count);
+            for (UIWindow *w in all) {
+                JBLog("[deskdancer]   %s level=%.0f hidden=%d size=%.0fx%.0f",
+                      object_getClassName(w), w.windowLevel, (int)w.hidden,
+                      w.bounds.size.width, w.bounds.size.height);
+            }
+        }
+        return;
+    }
+
+    if (gDancer.superview != window) {
         [gDancer removeFromSuperview];
-        [host addSubview:gDancer];
-        JBLog("[deskdancer] attached to %s", object_getClassName(host));
-    } else {
-        [host bringSubviewToFront:gDancer];
+        [window addSubview:gDancer];
+        JBLog("[deskdancer] attached to %s (level %.0f)", object_getClassName(window), window.windowLevel);
     }
+    [window bringSubviewToFront:gDancer];
 
-    JBLayoutDancer(gDancer, host);
+    JBLayoutDancer(gDancer, window);
 
-    if (gDancer.enabled && !gDancer.animating && !JBLockScreenIsVisible()) {
-        [gDancer startAnimating];
+    if (!gDancer.enabled) {
+        [gDancer stopAnimating];
+        return;
     }
-    if (!gDancer.enabled) [gDancer stopAnimating];
-    JBEnsurePollTimer(gDancer);
-    installing = NO;
+    if (JBLockScreenIsVisible()) {
+        [gDancer stopAnimating];
+        return;
+    }
+    if (!gDancer.animating) [gDancer startAnimating];
 }
 
-static void JBDetachDancer(void) {
-    if (!gDancer) return;
-    [gDancer stopAnimating];
-    [gDancer removeFromSuperview];
+@interface JBWatchdog : NSObject
+@end
+
+@implementation JBWatchdog
+- (void)tick:(NSTimer *)timer {
+    JBRefreshDancer();
+}
+@end
+
+static JBWatchdog *gWatchdog = nil;
+
+static void JBStartWatchdog(void *context) {
+    if (gWatchTimer) return;
+    gWatchdog = [[JBWatchdog alloc] init];
+    gWatchTimer = [NSTimer timerWithTimeInterval:1.5 target:gWatchdog selector:@selector(tick:) userInfo:nil repeats:YES];
+    [[NSRunLoop mainRunLoop] addTimer:gWatchTimer forMode:NSRunLoopCommonModes];
+    JBRefreshDancer();
+    JBLog("[deskdancer] watchdog started");
+}
+
+static void JBInstallDancer(UIViewController *controller) {
+    (void)controller;
+    JBRefreshDancer();
 }
 
 #pragma mark - 钩子
@@ -599,9 +687,8 @@ static void JBHookLayout(id self, SEL _cmd) {
 static void JBHookDisappear(id self, SEL _cmd, BOOL animated) {
     JBDisappearIMP original = JBOriginalDisappear(self);
     if (original) original(self, _cmd, animated);
-    if (gDancer && gDancer.superview && gDancer.superview == ((UIViewController *)self).view.window) {
-        [gDancer stopAnimating];
-    }
+    (void)animated;
+    JBRefreshDancer();
 }
 
 static BOOL JBClassIsViewController(Class cls) {
@@ -663,7 +750,10 @@ static void JBInstallHooks(void *context) {
 }
 
 __attribute__((constructor)) static void JBDancerInit(void) {
-    JBLog("[deskdancer] dylib loaded");
-    dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
+    JBLog("[deskdancer] dylib loaded (1.0.2)");
+    // 主线程 1 秒后开始看门狗：不依赖任何类名，直接找主屏幕窗口挂图层
+    dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)),
+                     dispatch_get_main_queue(), NULL, JBStartWatchdog);
+    dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)),
                      dispatch_get_main_queue(), NULL, JBInstallHooks);
 }
