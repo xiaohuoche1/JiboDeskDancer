@@ -5,9 +5,9 @@
 - 包名：`com.jiboteng.deskdancer`
 - 显示名 / 设置名 / control Name：季伯桌面舞者
 - 作者 / 维护者：winaviation-tweaks—季伯腾
-- 版本：1.0.0
+- 版本：1.0.1
 - 适配：iOS 15.0–17.3.1，rootless（无根）与 roothide（隐根）双引擎
-- 出包：GitHub Actions（`.github/workflows/build.yml`），产物 `JiboDeskDancer-1.0.0-test-rootless.deb` / `-test-roothide.deb`
+- 出包：GitHub Actions（`.github/workflows/build.yml`），产物 `JiboDeskDancer-1.0.1-test-rootless.deb` / `-test-roothide.deb`
 
 ## 四种舞步
 

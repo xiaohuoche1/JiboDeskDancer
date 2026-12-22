@@ -1,6 +1,6 @@
 Package: com.jiboteng.deskdancer
 Name: 季伯桌面舞者
-Version: 1.0.0
+Version: 1.0.1
 Architecture: iphoneos-arm64
 Description: 桌面上住着一个跳舞的小人：浮在图标之上、不挡触摸，街舞/摇摆/蹦跳/太空步四种舞步，大小、节奏、颜色、站位都可调
  .
@@ -9,4 +9,3 @@ Maintainer: winaviation-tweaks—季伯腾
 Author: winaviation-tweaks—季伯腾
 Section: Tweaks
 Depends: firmware (>= 15.0), mobilesubstrate, preferenceloader
-Installed-Size: 640
