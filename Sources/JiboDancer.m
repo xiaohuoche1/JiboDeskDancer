@@ -250,7 +250,7 @@ typedef struct {
     double hipHalf = 0.045 * k, shoulderHalf = 0.070 * k;
     double spineLen = 0.235 * k;
     double upperArm = 0.105 * k, foreArm = 0.100 * k;
-    double headR = 0.092 * k;
+    double headR = 0.085 * k;
 
     double bounce = 0, hipDX = 0, chestDX = 0, headTilt = 0, driftX = 0;
     double armLA = 148, armLF = 168, armRA = 148, armRF = 168;
@@ -291,8 +291,8 @@ typedef struct {
         // 蹦跳：整只往天上弹，落地压缩，手一上一下
         double hop = fabs(sin(t * 2.6));
         bounce = 0.150 * k * hop;
-        footLiftL = 0.070 * k * hop;
-        footLiftR = 0.070 * k * hop;
+        footLiftL = 0.045 * k * hop;
+        footLiftR = 0.045 * k * hop;
         shadowScale = 1.0 - 0.30 * hop;
         shadowAlpha = (self.shadowOn ? 0.16 : 0.0) * (1.0 - 0.45 * hop);
         armLA = 55 + 108 * hop;
@@ -321,7 +321,7 @@ typedef struct {
     }
 
     double baseX = W * 0.5 + driftX;
-    double hipY = groundY - (thighLen + shinLen) * 0.86 - bounce;
+    double hipY = groundY - (thighLen + shinLen) * 0.975 - bounce;
 
     JBPoint footL = JBPointMake(baseX - stanceL + footShiftL, groundY - footLiftL);
     JBPoint footR = JBPointMake(baseX + stanceR + footShiftR, groundY - footLiftR);
@@ -333,8 +333,8 @@ typedef struct {
     memset(&pose, 0, sizeof(pose));
     pose.footL = footL;
     pose.footR = footR;
-    pose.kneeL = JBKnee(hipL, footL, thighLen, shinLen, -1.0);
-    pose.kneeR = JBKnee(hipR, footR, thighLen, shinLen, +1.0);
+    pose.kneeL = JBKnee(hipL, footL, thighLen, shinLen, +1.0);
+    pose.kneeR = JBKnee(hipR, footR, thighLen, shinLen, -1.0);
     pose.hipL = hipL;
     pose.hipR = hipR;
     pose.hipC = hipC;
@@ -355,7 +355,7 @@ typedef struct {
     pose.headC = JBPointMake(chest.x + sin(tiltRad) * headOff, chest.y - cos(tiltRad) * headOff);
     pose.headR = headR;
     pose.tiltRad = tiltRad;
-    pose.torsoW = 0.128 * k;
+    pose.torsoW = 0.115 * k;
     pose.limbW = 0.062 * k;
     pose.shadowW = 0.52 * k * shadowScale;
     pose.shadowH = 0.075 * k * shadowScale;
@@ -401,20 +401,20 @@ typedef struct {
     JBStroke(ctx, p.kneeL, p.footL, p.limbW * 0.92, darkC);
     JBStroke(ctx, p.hipR, p.kneeR, p.limbW, mainC);
     JBStroke(ctx, p.kneeR, p.footR, p.limbW * 0.92, mainC);
-    JBFillCircle(ctx, p.footL, p.limbW * 0.62, lightC);
-    JBFillCircle(ctx, p.footR, p.limbW * 0.62, lightC);
+    JBFillCircle(ctx, p.footL, p.limbW * 0.55, lightC);
+    JBFillCircle(ctx, p.footR, p.limbW * 0.55, lightC);
 
     // 躯干 + 短裤
     JBStroke(ctx, p.hipC, p.chest, p.torsoW, mainC);
-    JBStroke(ctx, p.hipL, p.hipR, p.torsoW * 0.78, darkC);
+    JBStroke(ctx, p.hipL, p.hipR, p.torsoW * 0.52, darkC);
 
     // 手臂
     JBStroke(ctx, p.shoulderL, p.elbowL, p.limbW, darkC);
     JBStroke(ctx, p.elbowL, p.wristL, p.limbW * 0.9, darkC);
     JBStroke(ctx, p.shoulderR, p.elbowR, p.limbW, mainC);
     JBStroke(ctx, p.elbowR, p.wristR, p.limbW * 0.9, mainC);
-    JBFillCircle(ctx, p.wristL, p.limbW * 0.55, lightC);
-    JBFillCircle(ctx, p.wristR, p.limbW * 0.55, lightC);
+    JBFillCircle(ctx, p.wristL, p.limbW * 0.45, lightC);
+    JBFillCircle(ctx, p.wristR, p.limbW * 0.45, lightC);
 
     // 脖子
     JBStroke(ctx, p.chest, p.neck, p.torsoW * 0.52, skinC);
@@ -438,8 +438,8 @@ typedef struct {
 
     // 眼睛
     CGContextSetFillColorWithColor(ctx, inkC.CGColor);
-    CGContextFillEllipseInRect(ctx, CGRectMake(-p.headR * 0.40, -p.headR * 0.10, p.headR * 0.20, p.headR * 0.24));
-    CGContextFillEllipseInRect(ctx, CGRectMake(p.headR * 0.20, -p.headR * 0.10, p.headR * 0.20, p.headR * 0.24));
+    CGContextFillEllipseInRect(ctx, CGRectMake(-p.headR * 0.40, p.headR * 0.02, p.headR * 0.22, p.headR * 0.24));
+    CGContextFillEllipseInRect(ctx, CGRectMake(p.headR * 0.18, p.headR * 0.02, p.headR * 0.22, p.headR * 0.24));
 
     // 笑
     CGContextSetStrokeColorWithColor(ctx, inkC.CGColor);
